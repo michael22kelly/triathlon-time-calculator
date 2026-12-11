@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triathlon Time Calculator</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #163032;
+    --muted: #4b6265;
+    --line: #cddbd9;
+    --accent: #126655;
+    --control-line: #708b88;
+    font: 100%/1.45 "Geist", system-ui, sans-serif;
+    background: #edf4f2;
+    color: var(--ink);
+    scroll-padding-top: 7rem;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(ellipse at top, #f8fbfa, transparent 46rem); }
+  main { max-width: 48rem; margin: auto; padding: clamp(1rem, 4vw, 2.5rem); }
+  h1 { font-size: clamp(1.9rem, 6vw, 3.1rem); letter-spacing: -.055em; line-height: 1.05; margin: .25rem 0 1.35rem; text-wrap: balance; }
+  .estimate {
+    position: sticky; top: .4rem; z-index: 1;
+    display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap;
+    background: linear-gradient(115deg, #123937, #144b46 74%, #176659); color: #fff;
+    padding: .85rem 1rem; border-radius: 1rem; box-shadow: 0 5px 16px #12393726;
+  }
+  .estimate strong { font-size: clamp(1.75rem, 7vw, 2.85rem); line-height: 1.05; letter-spacing: -.045em; }
+  .estimate span { color: #e1f6ef; font-weight: 650; }
+  .estimate small { display: block; font-size: .75rem; color: #d2eee5; }
+  .settings, .card {
+    background: white; border: 1px solid var(--line); border-radius: 1rem; padding: 1rem;
+    box-shadow: 0 2px 5px #1c3a3610;
+  }
+  .settings { margin: 1rem 0; display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; align-items: end; }
+  label, legend { font-weight: 650; }
+  select, input { font: inherit; color: inherit; }
+  select, input[type=text] {
+    width: 100%; min-height: 2.75rem; border: 1px solid var(--control-line); border-radius: .6rem;
+    padding: .48rem .55rem; background: #fbfdfc;
+  }
+  :focus-visible { outline: 3px solid #007862; outline-offset: 2px; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .units { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; }
+  .units label {
+    display: flex; gap: .3rem; align-items: center; justify-content: center;
+    min-height: 2.75rem; padding: 0 .4rem; border: 1px solid var(--control-line); border-radius: .6rem; cursor: pointer;
+  }
+  .units label:has(:checked) { background: #e3f3ec; border-color: var(--accent); }
+  input[type=radio] { accent-color: var(--accent); }
+  .settings label[for=race], .settings legend { display: block; margin-bottom: .3rem; }
+  .cards { display: grid; gap: .75rem; }
+  .card header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .65rem; }
+  .card h2 { font-size: 1.1rem; margin: 0; }
+  .discipline-title { display: flex; align-items: center; gap: .6rem; }
+  .discipline-title .distance { display: block; font-weight: 500; }
+  .avatar {
+    display: grid; place-items: center; flex: 0 0 2.75rem; height: 2.75rem;
+    border-radius: 50%; background: var(--avatar-bg); color: #204e4b;
+  }
+  .avatar svg { width: 1.75rem; height: 1.75rem; }
+  .swim-card { --avatar-bg: #dcf2fa; }
+  .bike-card { --avatar-bg: #eee8fb; }
+  .run-card { --avatar-bg: #e1f3e8; }
+  .transition-card {
+    margin-inline: .4rem; padding: .65rem .85rem; background: #e8f0ee;
+    border-radius: .75rem; box-shadow: none;
+  }
+  .transition-card header { margin-bottom: .3rem; }
+  .transition-card h2 { font-size: .95rem; }
+  .distance, .time-hint { color: var(--muted); font-size: .875rem; }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  .transition-card .fields { grid-template-columns: minmax(0, 1fr); }
+  .fields label { display: block; margin-bottom: .25rem; font-size: .875rem; }
+  .time-hint { margin: .35rem 0 0; }
+  .time-entry { font-variant-numeric: tabular-nums; }
+  .field-error { color: #9b2424; font-size: .875rem; margin: .45rem 0 0; }
+  .field-error:empty { margin: 0; }
+  .visually-hidden {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+  input[aria-invalid=true] { border-color: #9b2424; }
+  .checkpoint-times { margin: 0; text-align: right; }
+  .checkpoint-times > div { display: flex; align-items: baseline; justify-content: flex-end; gap: .4rem; }
+  .checkpoint-times dt { color: var(--muted); font-size: .75rem; }
+  .checkpoint-times dd { min-width: 4.2em; margin: 0; white-space: nowrap; }
+  .checkpoint-times dd, .estimate strong { font-variant-numeric: tabular-nums; }
+  .split { font-weight: 600; font-size: .875rem; }
+  .elapsed { font-weight: 750; color: var(--accent); }
+  .pace-goal { max-width: 15rem; margin-bottom: .75rem; }
+  .pace-goal label { display: block; margin-bottom: .25rem; }
+  .pace-card { margin-top: .75rem; border-top: 1px solid var(--line); }
+  .pace-card summary { min-height: 2.75rem; align-content: center; cursor: pointer; font-weight: 700; }
+  .pace-sticker { width: min(100%, 16rem); padding: .65rem; border: 1px solid var(--control-line); }
+  .pace-sticker h3 { margin: 0; font-size: 1rem; }
+  .pace-sticker h4 { margin: .45rem 0 .15rem; font-size: .875rem; }
+  .pace-sticker table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .pace-sticker th, .pace-sticker td { padding: .12em 0; text-align: left; }
+  .pace-sticker th:not(:first-child), .pace-sticker td:not(:first-child) { text-align: right; }
+  .pace-sticker th:last-child, .pace-sticker td:last-child { text-align: right; white-space: nowrap; }
+  .pace-sticker thead { border-bottom: 1px solid currentColor; }
+  .pace-distance { display: block; font-size: .9em; font-weight: 500; white-space: nowrap; }
+  .pace-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .pace-card button {
+    min-height: 2.75rem; margin-top: .5rem; padding: .4rem .75rem;
+    font: inherit; font-weight: 650; color: white; background: var(--accent); border: 0; border-radius: .55rem;
+  }
+  .pace-card button:disabled { opacity: .5; }
+  @media (max-width: 27rem) {
+    .settings { grid-template-columns: 1fr; }
+  }
+  @media (max-height: 400px) { .estimate { position: static; } }
+  @media print {
+    :root, body { background: white; color: black; }
+    main { max-width: none; padding: 0; }
+    main > :not(form), form > :not(.cards),
+    body:not([data-print-card=run]) .cards > :not(.bike-card),
+    body[data-print-card=run] .cards > :not(.run-card),
+    .bike-card > :not(.pace-card), .run-card > :not(.pace-card),
+    .pace-card > :not(.pace-sticker) { display: none !important; }
+    .bike-card, .run-card, .pace-card { margin: 0; padding: 0; border: 0; box-shadow: none; }
+    .pace-sticker { width: 38mm; padding: 2mm; border: .3mm solid black; font-size: 8.5pt; break-inside: avoid; }
+    .pace-sticker h3 { font-size: 10pt; }
+    .pace-sticker h4 { margin: 1.5mm 0 .5mm; font-size: 8.5pt; }
+    .pace-sticker table { line-height: 1.2; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Triathlon Time Calculator</h1>
+  <section class="estimate" aria-labelledby="estimate-label">
+    <div>
+      <span id="estimate-label">Estimated finish time</span>
+      <small id="estimate-note">Hours, minutes, seconds</small>
+    </div>
+    <strong id="total" aria-hidden="true">—</strong>
+    <span id="spoken-total" class="visually-hidden"></span>
+  </section>
+  <div id="finish-announcement" class="visually-hidden" role="status"></div>
+  <form>
+    <div class="settings">
+      <div>
+        <label for="race">Race distance</label>
+        <select id="race"></select>
+      </div>
+      <fieldset>
+        <legend>Measurement units</legend>
+        <div class="units">
+          <label><input type="radio" name="units" value="km"> Metric</label>
+          <label><input type="radio" name="units" value="mi" checked> Standard</label>
+        </div>
+      </fieldset>
+    </div>
+    <div class="cards" id="cards"></div>
+  </form>
+</main>
+<script>
+  const races = [
+    { name: 'Sprint', distances: [0.75, 20, 5] },
+    { name: 'Olympic', distances: [1.5, 40, 10] },
+    { name: 'Half distance', distances: [1.9, 90, 21.1] },
+    { name: 'Full distance', distances: [3.8, 180, 42.2] },
+  ];
+  const legs = [
+    { name: 'Swim', distanceIndex: 0, pace: 120 },
+    { name: 'T1', seconds: 120 },
+    { name: 'Bike', distanceIndex: 1, pace: 120 },
+    { name: 'T2', seconds: 90 },
+    { name: 'Run', distanceIndex: 2, pace: 330 },
+  ];
+  const pictograms = {
+    Swim: '<circle cx="17.7" cy="9.1" r="2" fill="currentColor" stroke="none"/><path d="m4.5 13 5-3 3 2.4 2.2 1.1M9.5 10 12 7l-2-3-3 1M2.5 16.5c1.6 0 2.5-1.2 4-1.2s2.4 1.2 4 1.2 2.5-1.2 4-1.2 2.4 1.2 4 1.2 2.5-1.2 3-1.2M2.5 20c1.6 0 2.5-1.2 4-1.2s2.4 1.2 4 1.2 2.5-1.2 4-1.2 2.4 1.2 4 1.2 2.5-1.2 3-1.2"/>',
+    Bike: '<circle cx="5.4" cy="16.2" r="3.5"/><circle cx="18.6" cy="16.2" r="3.5"/><path d="m5.4 16.2 3.8-6 3.1 6H5.4m6.9 0 4.2-6.6m2.1 6.6L15.5 7h2.8M7.4 8.2h3"/>',
+    Run: '<circle cx="15.8" cy="4.5" r="2" fill="currentColor" stroke="none"/><path d="m7 10.8 3-2.8 3.5.2 2.8 3 3.5-1.4M13.5 8.2l-2.3 5.6 3.8 2.3 1.5 4.2m-5.3-6.5L8 18l-4.2 1.2"/>',
+  };
+  const kmPerMile = 1.609344;
+  const metersPerYard = 0.9144;
+  const raceSelect = document.querySelector('#race');
+  const total = document.querySelector('#total');
+  const spokenTotal = document.querySelector('#spoken-total');
+  const finishAnnouncement = document.querySelector('#finish-announcement');
+  const estimateNote = document.querySelector('#estimate-note');
+  const goal = {};
+  const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+  let units = document.querySelector('[name=units]:checked').value;
+  let announcementTimer;
+  let goalEdited = false;
+
+  function isDiscipline(leg) {
+    return leg.distanceIndex !== undefined;
+  }
+
+  function paceFactor(leg) {
+    if (leg.name === 'Swim') return units === 'mi' ? metersPerYard : 1;
+    return units === 'mi' ? kmPerMile : 1;
+  }
+
+  function timeLabel(seconds) {
+    const whole = Math.round(seconds);
+    return [Math.floor(whole / 3600), Math.floor(whole / 60) % 60, whole % 60]
+      .map((part, index) => index ? String(part).padStart(2, '0') : part)
+      .join(':');
+  }
+
+  function spokenTime(seconds) {
+    return timeLabel(seconds).split(':').map((part, index) => {
+      const value = Number(part);
+      const unit = ['hour', 'minute', 'second'][index];
+      return value + ' ' + unit + (value === 1 ? '' : 's');
+    }).join(', ');
+  }
+
+  function isPace(leg) {
+    return leg.mode?.value === 'pace';
+  }
+
+  function formatDigits(digits, pace) {
+    if (!digits) return '';
+    const padded = digits.replace(/^0+(?=\d)/, '').padStart(pace ? 3 : 5, '0');
+    const seconds = padded.slice(-2);
+    return pace ? padded.slice(0, -2) + ':' + seconds
+      : padded.slice(0, -4) + ':' + padded.slice(-4, -2) + ':' + seconds;
+  }
+
+  function showTime(leg, seconds) {
+    const pace = isPace(leg);
+    leg.hint.textContent = pace ? 'Type 530 for 5:30.'
+      : isDiscipline(leg) ? 'Type 53000 for 5:30:00.' : 'Type 130 for 0:01:30.';
+    leg.input.value = seconds === null ? '' : pace
+      ? Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+      : timeLabel(seconds);
+  }
+
+  function readTime(leg) {
+    if (!leg.input.value) return { seconds: null, error: 'Enter a time.' };
+    const parts = leg.input.value.split(':').map(Number);
+    const seconds = parts.pop();
+    const minutes = parts.pop();
+    const hours = parts.pop() ?? 0;
+    if (seconds > 59) return { seconds: null, error: 'Use 00 through 59 for seconds.' };
+    if (!isPace(leg) && minutes > 59) return { seconds: null, error: 'Use 00 through 59 for minutes.' };
+    const time = hours * 3600 + minutes * 60 + seconds;
+    if (!Number.isSafeInteger(time) || time >= 3600000) return { seconds: null, error: 'Enter a time under 1,000 hours.' };
+    if (isPace(leg) && time === 0) return { seconds: null, error: 'Enter a pace greater than zero.' };
+    return { seconds: time, error: '' };
+  }
+
+  function showTimeError(leg, message) {
+    if (leg.error.textContent !== message) leg.error.textContent = message;
+    leg.input.setAttribute('aria-invalid', String(Boolean(message)));
+  }
+
+  function formatTimeInput(leg, event) {
+    const input = leg.input;
+    const digitsAfterCaret = input.value.slice(input.selectionEnd).replace(/\D/g, '').length;
+    let digits = input.value.replace(/\D/g, '');
+    if (event.inputType?.startsWith('delete') && /^0+$/.test(digits)) digits = '';
+    const formatted = formatDigits(digits, isPace(leg));
+    if (input.value === formatted) return;
+    input.value = formatted;
+    let caret = formatted.length;
+    for (let remaining = digitsAfterCaret; caret > 0 && remaining > 0;) {
+      caret--;
+      if (formatted[caret] !== ':') remaining--;
+    }
+    input.setSelectionRange(caret, caret);
+  }
+
+  function editAcrossSeparator(event) {
+    const input = event.target;
+    const caret = input.selectionStart;
+    if (caret !== input.selectionEnd) return;
+    if (event.inputType === 'deleteContentBackward' && input.value[caret - 1] === ':') {
+      input.setSelectionRange(caret - 2, caret);
+    } else if (event.inputType === 'deleteContentForward' && input.value[caret] === ':') {
+      input.setSelectionRange(caret, caret + 2);
+    }
+  }
+
+  function renderBikePaceCard(bike) {
+    const totalDistance = races[raceSelect.selectedIndex].distances[1] / (units === 'mi' ? kmPerMile : 1);
+    const halfwayDistance = totalDistance / 2;
+    const halfway = bike.cumulative === null ? null : bike.cumulative - Math.ceil(bike.plannedSplit / 2);
+    const bikeStart = bike.cumulative === null ? null : bike.cumulative - bike.plannedSplit;
+    const speedUnit = units === 'mi' ? 'mph' : 'km/h';
+    bike.paceCard.querySelector('#pace-halfway-distance').textContent = number.format(halfwayDistance) + ' ' + units;
+    bike.paceCard.querySelector('#pace-t2-distance').textContent = number.format(totalDistance) + ' ' + units;
+    bike.paceCard.querySelector('#pace-halfway').textContent = halfway === null ? '—' : timeLabel(halfway);
+    bike.paceCard.querySelector('#pace-t2').textContent = bike.cumulative === null ? '—' : timeLabel(bike.cumulative);
+    for (const label of bike.paceCard.querySelectorAll('.pace-speed-label')) label.textContent = speedUnit;
+    bike.paceCard.querySelector('#pace-print').disabled = halfway === null || bike.plannedSplit === 0;
+    bike.paceCard.querySelector('#pace-photo').disabled = halfway === null || bike.plannedSplit === 0;
+    const speedRows = (start, target) => [-300, 0, 300, 600].map(offset => {
+      const elapsed = start === null ? null : start + offset;
+      const remaining = target - elapsed;
+      const speed = elapsed !== null && elapsed >= 0 && remaining > 0
+        ? (Math.ceil(halfwayDistance * 36000 / remaining) / 10).toFixed(1) : '—';
+      return `<tr><th scope="row">${elapsed === null || elapsed < 0 ? '—' : timeLabel(elapsed)}</th><td>${speed}</td></tr>`;
+    }).join('');
+    bike.paceCard.querySelector('#pace-first-half').innerHTML = speedRows(bikeStart, halfway);
+    bike.paceCard.querySelector('#pace-backups').innerHTML = speedRows(halfway, bike.cumulative);
+  }
+
+  function renderRunPaceCard(run) {
+    const { seconds: target, error } = readTime(goal);
+    showTimeError(goal, target === 0 ? 'Enter a finish goal greater than zero.' : error);
+    const start = legs.find(leg => leg.name === 'T2').cumulative;
+    const distance = races[raceSelect.selectedIndex].distances[2] / (units === 'mi' ? kmPerMile : 1);
+    const card = run.paceCard;
+    card.querySelector('#run-finish').textContent = target ? timeLabel(target) : '—';
+    card.querySelector('#run-pace-label').textContent = '/' + units;
+    for (const button of card.querySelectorAll('button')) button.disabled = start === null || !target || target <= start;
+    card.querySelector('#run-backups').innerHTML = Array.from({ length: 9 }, (_, index) => {
+      const elapsed = start === null ? null : start + (index - 4) * 300;
+      const validStart = elapsed !== null && elapsed >= 0;
+      const remaining = validStart && target ? target - elapsed : null;
+      const pace = remaining > 0 ? Math.floor(remaining / distance) : null;
+      const paceText = pace === null ? '—'
+        : Math.floor(pace / 60) + ':' + String(pace % 60).padStart(2, '0');
+      return `<tr><th scope="row">${validStart ? timeLabel(elapsed) : '—'}</th>
+        <td>${remaining === null ? '—' : remaining <= 0 ? 'Missed' : timeLabel(remaining)}</td><td>${paceText}</td></tr>`;
+    }).join('');
+  }
+
+  function downloadPacePhoto(leg) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 1800;
+    const ctx = canvas.getContext('2d');
+    const sticker = leg.paceCard.querySelector('.pace-sticker');
+    const checkpoints = [...sticker.querySelectorAll('table:first-of-type tbody tr')];
+    const lookups = [...sticker.querySelectorAll('table:has(thead)')].map(table => ({
+      title: table.previousElementSibling.textContent,
+      headings: [...table.querySelectorAll('thead th')].map(cell => cell.textContent),
+      rows: [...table.tBodies[0].rows].map(row => [...row.cells].map(cell => cell.textContent.trim())),
+    }));
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#111';
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = 3;
+    const stickerWidth = 449;
+    const checkpointOffset = (checkpoints.length - 2) * 84;
+    const lookupHeight = 120;
+    const rowHeight = 49;
+    const stickerHeight = 285 + checkpointOffset
+      + lookups.reduce((height, lookup) => height + lookupHeight + lookup.rows.length * rowHeight, 0);
+    for (const left of [127, 624]) {
+      const top = (canvas.height - stickerHeight) / 2;
+      const x = left + 24;
+      const right = left + stickerWidth - 24;
+      ctx.strokeRect(left, top, stickerWidth, stickerHeight);
+      const line = (label, y, value = '', size = 34, weight = 600) => {
+        ctx.font = `${weight} ${size}px sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.fillText(label, x, top + y);
+        ctx.textAlign = 'right';
+        ctx.fillText(value, right, top + y);
+      };
+      line(sticker.querySelector('h3').textContent, 61, '', 39, 750);
+      checkpoints.forEach((row, index) => {
+        const label = row.cells[0];
+        line(label.firstChild.textContent.trim(), 122 + index * 84, row.cells[1].textContent);
+        const distance = label.querySelector('.pace-distance');
+        if (distance) line(distance.textContent, 154 + index * 84, '', 27, 400);
+      });
+      const drawRow = (cells, y, size) => {
+        if (cells.length === 2) {
+          line(cells[0], y, cells[1], size);
+          return;
+        }
+        ctx.font = `600 ${size}px sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.fillText(cells[0], x, top + y, 128);
+        ctx.textAlign = 'center';
+        ctx.fillText(cells[1], (x + right) / 2, top + y, 119);
+        ctx.textAlign = 'right';
+        ctx.fillText(cells[2], right, top + y, 112);
+      };
+      let sectionY = 311 + checkpointOffset;
+      for (const lookup of lookups) {
+        line(lookup.title, sectionY, '', 36, 750);
+        drawRow(lookup.headings, sectionY + 45, 29);
+        ctx.beginPath();
+        ctx.moveTo(x, top + sectionY + 59);
+        ctx.lineTo(right, top + sectionY + 59);
+        ctx.stroke();
+        lookup.rows.forEach((cells, index) => drawRow(cells, sectionY + 99 + index * rowHeight, 34));
+        sectionY += lookupHeight + lookup.rows.length * rowHeight;
+      }
+    }
+    canvas.toBlob(blob => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = leg.name.toLowerCase() + '-pace-card-4x6.jpg';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }, 'image/jpeg', .96);
+  }
+
+  function render() {
+    const distances = races[raceSelect.selectedIndex].distances;
+    let seconds = 0;
+    let complete = true;
+    for (const leg of legs) {
+      let split = leg.seconds;
+      if (isDiscipline(leg)) {
+        const km = distances[leg.distanceIndex];
+        const swim = leg.name === 'Swim';
+        const factor = paceFactor(leg);
+        const distance = swim ? km * 1000 / factor : km / factor;
+        const distanceUnit = swim ? (units === 'mi' ? 'yd' : 'm') : units;
+        leg.distance.textContent = number.format(distance) + ' ' + distanceUnit;
+        leg.mode.options[0].textContent = 'Pace / ' + (swim ? '100 ' : '') + distanceUnit;
+        if (leg.mode.value === 'pace') {
+          split = leg.pace === null ? null : leg.pace * km * (swim ? 10 : 1);
+        }
+      }
+      if (isDiscipline(leg)) {
+        leg.split.textContent = split === null ? '—' : timeLabel(split);
+        leg.spokenSplit.textContent = split === null ? 'Unavailable' : spokenTime(split);
+      }
+      complete &&= split !== null;
+      seconds += Math.round(split ?? 0);
+      leg.plannedSplit = split === null ? null : Math.round(split);
+      leg.cumulative = complete ? seconds : null;
+      leg.elapsed.textContent = complete ? timeLabel(seconds) : '—';
+      leg.spokenElapsed.textContent = complete ? spokenTime(seconds) : 'Unavailable';
+      if (leg.name === 'Bike') renderBikePaceCard(leg);
+    }
+    const time = complete ? timeLabel(seconds) : '—';
+    const note = complete ? 'Hours, minutes, seconds' : 'Check the times below';
+    if (total.textContent !== time) {
+      total.textContent = time;
+      const previous = spokenTotal.textContent;
+      spokenTotal.textContent = complete ? spokenTime(seconds) : 'Unavailable';
+      clearTimeout(announcementTimer);
+      if (previous) {
+        announcementTimer = setTimeout(() => {
+          finishAnnouncement.textContent = complete ? 'Estimated finish time, ' + spokenTotal.textContent : '';
+        }, 400);
+      }
+    }
+    if (estimateNote.textContent !== note) estimateNote.textContent = note;
+    if (!goalEdited) goal.input.value = complete ? time : '';
+    renderRunPaceCard(legs.at(-1));
+  }
+
+  for (const race of races) raceSelect.add(new Option(race.name));
+  raceSelect.value = 'Olympic';
+  raceSelect.addEventListener('change', render);
+
+  for (const leg of legs) {
+    const id = leg.name.toLowerCase();
+    const card = document.createElement('section');
+    const discipline = isDiscipline(leg);
+    card.className = 'card ' + (discipline ? id + '-card' : 'transition-card');
+    card.setAttribute('aria-labelledby', id + '-title');
+    card.innerHTML = `
+      <header>
+        ${discipline
+          ? `<div class="discipline-title">
+              <span class="avatar" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false">${pictograms[leg.name]}</svg>
+              </span>
+              <div><h2 id="${id}-title">${leg.name}</h2><span class="distance"></span></div>
+            </div>`
+          : `<h2 id="${id}-title">${leg.name} transition</h2>`}
+        <dl class="checkpoint-times">
+          ${discipline ? '<div><dt>Split</dt><dd><span class="split" aria-hidden="true"></span><span class="spoken-split visually-hidden"></span></dd></div>' : ''}
+          <div><dt>Elapsed</dt><dd><span class="elapsed" aria-hidden="true"></span><span class="spoken-elapsed visually-hidden"></span></dd></div>
+        </dl>
+      </header>
+      <div class="fields">
+        ${discipline ? `<div><label for="${id}-mode">Input type</label>
+          <select id="${id}-mode" aria-label="${leg.name} input type"><option value="pace"></option><option value="split">Total split</option></select></div>` : ''}
+        <div><label for="${id}-time">Time</label>
+          <input id="${id}-time" class="time-entry" aria-label="${leg.name} time" aria-describedby="${id}-hint ${id}-error" type="text" inputmode="numeric" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+      <p id="${id}-hint" class="time-hint"></p>
+      <p id="${id}-error" class="field-error" aria-live="polite"></p>`;
+    document.querySelector('#cards').append(card);
+    leg.distance = card.querySelector('.distance');
+    leg.split = card.querySelector('.split');
+    leg.spokenSplit = card.querySelector('.spoken-split');
+    leg.elapsed = card.querySelector('.elapsed');
+    leg.spokenElapsed = card.querySelector('.spoken-elapsed');
+    leg.mode = card.querySelector('select');
+    leg.input = card.querySelector('.time-entry');
+    leg.hint = card.querySelector('.time-hint');
+    leg.error = card.querySelector('.field-error');
+    if (leg.name === 'Bike') {
+      card.insertAdjacentHTML('beforeend', `
+        <details class="pace-card">
+          <summary>Printable bike pace card</summary>
+          <div class="pace-sticker">
+            <h3>Bike race clock</h3>
+            <table aria-label="Planned checkpoints">
+              <tbody>
+                <tr><th scope="row">Halfway <span class="pace-distance" id="pace-halfway-distance"></span></th><td id="pace-halfway"></td></tr>
+                <tr><th scope="row">T2 arrival <span class="pace-distance" id="pace-t2-distance"></span></th><td id="pace-t2"></td></tr>
+              </tbody>
+            </table>
+            <h4>T1 exit → Halfway</h4>
+            <table aria-label="Speed needed from T1 exit to halfway">
+              <thead><tr><th scope="col">Race clock</th><th scope="col" class="pace-speed-label"></th></tr></thead>
+              <tbody id="pace-first-half"></tbody>
+            </table>
+            <h4>Halfway → T2 arrival</h4>
+            <table aria-label="Speed needed to reach T2 on target">
+              <thead><tr><th scope="col">Race clock</th><th scope="col" class="pace-speed-label"></th></tr></thead>
+              <tbody id="pace-backups"></tbody>
+            </table>
+          </div>
+          <p class="time-hint">Halfway assumes an even split. Print at 100% scale.</p>
+          <div class="pace-actions">
+            <button type="button" id="pace-print">Print bike card</button>
+            <button type="button" id="pace-photo">Download 4×6 photo</button>
+          </div>
+        </details>`);
+    }
+    if (leg.name === 'Run') {
+      card.insertAdjacentHTML('beforeend', `
+        <details class="pace-card">
+          <summary>Printable run pace card</summary>
+          <div class="pace-goal">
+            <label for="finish-goal">Finish goal</label>
+            <input id="finish-goal" class="time-entry" type="text" inputmode="numeric" autocomplete="off"
+              aria-describedby="goal-hint goal-error">
+            <p class="time-hint" id="goal-hint">Type 50000 for 5:00:00.</p>
+            <p class="field-error" id="goal-error" aria-live="polite"></p>
+          </div>
+          <div class="pace-sticker">
+            <h3>Run race clock</h3>
+            <table aria-label="Planned run checkpoints">
+              <tbody>
+                <tr><th scope="row">Finish goal</th><td id="run-finish"></td></tr>
+              </tbody>
+            </table>
+            <h4>T2 exit → Finish</h4>
+            <table aria-label="Full run split and pace by elapsed race time after T2">
+              <thead><tr><th scope="col">Race clock</th><th scope="col">Run split</th><th scope="col" id="run-pace-label"></th></tr></thead>
+              <tbody id="run-backups"></tbody>
+            </table>
+          </div>
+          <p class="time-hint">Run starts after T2. Print at 100% scale.</p>
+          <div class="pace-actions">
+            <button type="button" id="run-print">Print run card</button>
+            <button type="button" id="run-photo">Download 4×6 photo</button>
+          </div>
+        </details>`);
+      goal.input = card.querySelector('#finish-goal');
+      goal.error = card.querySelector('#goal-error');
+    }
+    leg.paceCard = card.querySelector('.pace-card');
+    if (leg.paceCard) {
+      leg.paceCard.querySelector('button').addEventListener('click', () => {
+        document.body.dataset.printCard = id;
+        window.print();
+      });
+      leg.paceCard.querySelector('button:last-child').addEventListener('click', () => downloadPacePhoto(leg));
+    }
+
+    showTime(leg, discipline ? Math.round(leg.pace * paceFactor(leg)) : leg.seconds);
+    leg.mode?.addEventListener('change', () => {
+      const distance = races[raceSelect.selectedIndex].distances[leg.distanceIndex] * (leg.name === 'Swim' ? 10 : 1);
+      if (isPace(leg)) {
+        leg.pace = leg.seconds > 0 ? leg.seconds / distance : null;
+        showTime(leg, leg.pace === null ? null : Math.max(1, Math.round(leg.pace * paceFactor(leg))));
+      } else {
+        leg.seconds = leg.pace === null ? null : Math.round(leg.pace * distance);
+        showTime(leg, leg.seconds);
+      }
+      showTimeError(leg, readTime(leg).error);
+      render();
+    });
+
+    leg.input.addEventListener('beforeinput', editAcrossSeparator);
+    leg.input.addEventListener('input', (event) => {
+      formatTimeInput(leg, event);
+      const { seconds, error } = readTime(leg);
+      if (isPace(leg)) leg.pace = seconds === null ? null : seconds / paceFactor(leg);
+      else leg.seconds = seconds;
+      showTimeError(leg, error);
+      render();
+    });
+  }
+
+  let printedCard;
+  let printedCardWasOpen;
+  window.addEventListener('beforeprint', () => {
+    const name = document.body.dataset.printCard === 'run' ? 'Run' : 'Bike';
+    printedCard = legs.find(leg => leg.name === name).paceCard;
+    printedCardWasOpen = printedCard.open;
+    printedCard.open = true;
+  });
+  window.addEventListener('afterprint', () => {
+    if (printedCard) printedCard.open = printedCardWasOpen;
+    delete document.body.dataset.printCard;
+  });
+  goal.input.addEventListener('beforeinput', editAcrossSeparator);
+  goal.input.addEventListener('input', (event) => {
+    goalEdited = true;
+    formatTimeInput(goal, event);
+    renderRunPaceCard(legs.at(-1));
+  });
+
+  document.querySelector('form').addEventListener('submit', (event) => event.preventDefault());
+  document.querySelectorAll('[name=units]').forEach((input) => {
+    input.addEventListener('change', () => {
+      units = input.value;
+      for (const leg of legs) {
+        if (isPace(leg) && leg.pace !== null) {
+          showTime(leg, Math.max(1, Math.round(leg.pace * paceFactor(leg))));
+        }
+      }
+      render();
+    });
+  });
+  render();
+</script>
+</body>
+</html>
